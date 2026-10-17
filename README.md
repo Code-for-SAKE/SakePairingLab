@@ -132,3 +132,12 @@ Firebase Hosting 以外の静的ホスティングを利用することも可能
 - **出力ディレクトリ**: `dist`
 - **ルーティング設定**: SPA（Single Page Application）のため、すべてのパス（`/*`）を `/index.html` にリライトするように設定してください。
 - **Firestore / Auth**: デプロイ先ドメインを Firebase Authentication の「承認済みドメイン」に追加してください。
+
+## 運用
+
+### 管理者権限の付与方法
+
+- Firebase Console からの手動設定:
+  Firestore の users/{userId} ドキュメントの role フィールドをコンソール上で直接 "admin" に変更する。
+- Firebase Admin SDK（スクリプトまたは Cloud Functions）:
+  ルールをバイパスする特権権限（Admin SDK）から role や Custom Claims (admin: true) を付与する。
