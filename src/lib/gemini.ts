@@ -11,7 +11,7 @@ import { RecommendQuest } from '../types';
  */
 function getApiKey(): string {
   // Server or build-time environment variables
-  const envKey = process.env.GEMINI_API_KEY || (import.meta as any).env?.VITE_GEMINI_API_KEY;
+  const envKey = process.env.GEMINI_API_KEY;
   if (envKey) return envKey;
 
   // Browser storage (localStorage). Use a namespaced key.
