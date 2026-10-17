@@ -662,7 +662,14 @@ export const rebuildSakeNetworkData = onCall(
     timeoutSeconds: 180,
   },
   async (request: CallableRequest) => {
+    // SEC-03: 管理者権限チェック（未認証・非管理者は即時拒否）
+    const isAdmin = await checkIsAdmin(request.auth);
+    if (!isAdmin) {
+      throw new HttpsError('permission-denied', '管理者権限が必要です。');
+    }
+
     try {
+
       const BATCH_SIZE = 100;
       let lastDoc: DocumentSnapshot | null = null;
       let hasMore = true;
