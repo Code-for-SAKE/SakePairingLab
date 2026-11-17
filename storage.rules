@@ -3,7 +3,7 @@ service firebase.storage {
   match /b/{bucket}/o {
 
     // 日本酒の味わいアート画像
-    match /sake_flavor_arts/{sakeId}.webp {
+    match /sake_flavor_arts/{sake_image} {
       // 誰でも閲覧可能
       allow read: if true;
       // ログイン済みユーザー、サイズ上限2MB、WebP形式のみ許可

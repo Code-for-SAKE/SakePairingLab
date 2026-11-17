@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app';
 import { getFirestore, doc, getDocFromServer, Query } from 'firebase/firestore';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFunctions } from 'firebase/functions';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import config from '@/firebase-applet-config.json';
 import { collection, query, orderBy, startAt, limit, getDocs } from 'firebase/firestore';
 
@@ -10,6 +11,26 @@ export const db = getFirestore(app, (config as any).firestoreDatabaseId);
 export const auth = getAuth(app);
 export const functions = getFunctions(app);
 export const googleProvider = new GoogleAuthProvider();
+
+// --- SEC-04: Firebase App Check (reCAPTCHA v3) ---
+// ローカル開発環境ではデバッグトークンを自動生成する。
+// 生成されたトークンをコンソールにコピーし、Firebase Console > App Check > アプリ > デバッグトークン管理 に登録すること。
+const recaptchaSiteKey = (config as any).recaptchaSiteKey as string | undefined;
+if (!(import.meta as any).env?.DEV && recaptchaSiteKey) {
+  // 本番: reCAPTCHA v3 プロバイダを使用
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider(recaptchaSiteKey),
+    isTokenAutoRefreshEnabled: true,
+  });
+} else if (typeof import.meta !== 'undefined' && (import.meta as any).env?.DEV) {
+  // 開発環境: recaptchaSiteKey 未設定時はデバッグトークンを自動生成
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (self as any).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider('DEBUG_TOKEN_PLACEHOLDER'),
+    isTokenAutoRefreshEnabled: true,
+  });
+}
 
 // Validate connection
 async function testConnection() {
