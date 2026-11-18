@@ -32,7 +32,7 @@ function resolveApiKey(): string {
   try {
     return geminiApiKey.value();
   } catch {
-    return process.env.GEMINI_API_KEY || '';
+    return 'DUMMY_GEMINI_API_KEY';
   }
 }
 
