@@ -43,6 +43,15 @@ npm run dev
 
 ブラウザで表示されたURL（通常 `http://localhost:3000` または `http://localhost:3001`）にアクセスしてください。
 
+### 3. AppCheck
+
+ログインに失敗したり、データが取得できない場合は、デバッグトークンを以下の方法で登録する。
+
+Web開発者モードのコンソールに以下のログが出力される。
+Firebase App Check debug token: [トークン]
+
+生成されたトークンをコンソールにコピーし、Firebase Console > App Check > アプリ > デバッグトークン管理 に登録する。
+
 ---
 
 ## 🌐 デプロイ手順
@@ -124,6 +133,17 @@ Google AI Studioで作成可能。
 firebase functions:secrets:set GEMINI_API_KEY
 ```
 
+#### App Checkの設定
+
+- 以下でreCAPTCHAの鍵を作成する。
+  https://console.cloud.google.com/security/recaptcha
+- サイトキーを`firebase-applet-config.json` `recaptchaSiteKey`に設定
+- App CheckのアプリでFraud Defenseにサイトキーを追加
+- App CheckのAPIで以下を適用
+  - Storage
+  - Firestore
+  - Authentication
+
 ### 3. Vercel や Netlify へのデプロイ（代替手段）
 
 Firebase Hosting 以外の静的ホスティングを利用することも可能です。
@@ -132,3 +152,12 @@ Firebase Hosting 以外の静的ホスティングを利用することも可能
 - **出力ディレクトリ**: `dist`
 - **ルーティング設定**: SPA（Single Page Application）のため、すべてのパス（`/*`）を `/index.html` にリライトするように設定してください。
 - **Firestore / Auth**: デプロイ先ドメインを Firebase Authentication の「承認済みドメイン」に追加してください。
+
+## 運用
+
+### 管理者権限の付与方法
+
+- Firebase Console からの手動設定:
+  Firestore の users/{userId} ドキュメントの role フィールドをコンソール上で直接 "admin" に変更する。
+- Firebase Admin SDK（スクリプトまたは Cloud Functions）:
+  ルールをバイパスする特権権限（Admin SDK）から role や Custom Claims (admin: true) を付与する。

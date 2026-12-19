@@ -32,7 +32,7 @@ function resolveApiKey(): string {
   try {
     return geminiApiKey.value();
   } catch {
-    return process.env.GEMINI_API_KEY || '';
+    return 'DUMMY_GEMINI_API_KEY';
   }
 }
 
@@ -460,29 +460,48 @@ async function executeVectorSearch(
 /**
  * 自然言語日本酒検索 (ベクトル指定)
  */
-export const searchSakesByVector = onCall(async (request: CallableRequest) => {
-  const { queryVector, limit: searchLimit } = request.data || {};
-  if (!queryVector || !Array.isArray(queryVector)) {
-    throw new HttpsError('invalid-argument', 'queryVector が指定されていないか無効です。');
-  }
+export const searchSakesByVector = onCall(
+  {
+    enforceAppCheck: true,
+  },
+  async (request: CallableRequest) => {
+    // SEC-04: ログイン認証チェック（未認証アクセスを即時拒否）
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', '検索機能の利用にはログインが必要です。');
+    }
 
-  try {
-    return await executeVectorSearch(queryVector, searchLimit);
-  } catch (err: any) {
-    console.error('Error during vector search in Cloud Functions:', err);
-    throw new HttpsError('internal', err.message || 'ベクトル検索の実行中にエラーが発生しました。');
-  }
-});
+    const { queryVector, limit: searchLimit } = request.data || {};
+    if (!queryVector || !Array.isArray(queryVector)) {
+      throw new HttpsError('invalid-argument', 'queryVector が指定されていないか無効です。');
+    }
+
+    try {
+      return await executeVectorSearch(queryVector, searchLimit);
+    } catch (err: any) {
+      console.error('Error during vector search in Cloud Functions:', err);
+      throw new HttpsError(
+        'internal',
+        err.message || 'ベクトル検索の実行中にエラーが発生しました。',
+      );
+    }
+  },
+);
 
 /**
  * 自然言語日本酒検索 (テキスト指定)
  */
 export const searchSakesByText = onCall(
   {
+    enforceAppCheck: true,
     secrets: [geminiApiKey],
     cors: true,
   },
   async (request: CallableRequest) => {
+    // SEC-04: ログイン認証チェック（未認証アクセスを即時拒否し、Gemini APIクォータ枯渇を防ぐ）
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', '検索機能の利用にはログインが必要です。');
+    }
+
     const { queryText, limit: searchLimit } = request.data || {};
     if (!queryText || typeof queryText !== 'string') {
       throw new HttpsError('invalid-argument', 'queryText が指定されていません。');
@@ -597,71 +616,84 @@ async function rebuildSakeEmbedding(
  * 管理者用: すべての日本酒の埋め込みと updatedAt タイムスタンプを再生成する。
  * queryString や request.data で spec=true が指定されたら、前半のembeddingも作成し直す。
  */
-export const rebuildAllSakeEmbeddings = onCall(async (request: CallableRequest) => {
-  const isAdmin = await checkIsAdmin(request.auth);
-  if (!isAdmin) {
-    throw new HttpsError('permission-denied', '管理者権限が必要です。');
-  }
-
-  const specParam =
-    request.data?.spec === true ||
-    request.data?.spec === 'true' ||
-    (request as any).rawRequest?.query?.spec === 'true';
-
-  const sakesSnap = await db.collection('sakes').get();
-
-  let count = 0;
-  for (const docSnap of sakesSnap.docs) {
-    const success = await rebuildSakeEmbedding(docSnap, specParam);
-    if (success) {
-      count++;
+export const rebuildAllSakeEmbeddings = onCall(
+  { enforceAppCheck: true },
+  async (request: CallableRequest) => {
+    const isAdmin = await checkIsAdmin(request.auth);
+    if (!isAdmin) {
+      throw new HttpsError('permission-denied', '管理者権限が必要です。');
     }
-  }
 
-  return { success: true, count, total: sakesSnap.size };
-});
+    const specParam =
+      request.data?.spec === true ||
+      request.data?.spec === 'true' ||
+      (request as any).rawRequest?.query?.spec === 'true';
+
+    const sakesSnap = await db.collection('sakes').get();
+
+    let count = 0;
+    for (const docSnap of sakesSnap.docs) {
+      const success = await rebuildSakeEmbedding(docSnap, specParam);
+      if (success) {
+        count++;
+      }
+    }
+
+    return { success: true, count, total: sakesSnap.size };
+  },
+);
 
 /**
  * Callable Function (Admin Only): Rebuild embedding and updatedAt timestamp for a single sake by ID.
  * queryString や request.data で spec=true が指定されたら、前半のembeddingも作成し直す。
  */
-export const rebuildSakeEmbeddingById = onCall(async (request: CallableRequest) => {
-  const isAdmin = await checkIsAdmin(request.auth);
-  if (!isAdmin) {
-    throw new HttpsError('permission-denied', '管理者権限が必要です。');
-  }
+export const rebuildSakeEmbeddingById = onCall(
+  { enforceAppCheck: true },
+  async (request: CallableRequest) => {
+    const isAdmin = await checkIsAdmin(request.auth);
+    if (!isAdmin) {
+      throw new HttpsError('permission-denied', '管理者権限が必要です。');
+    }
 
-  const { sakeId } = request.data || {};
-  if (!sakeId) {
-    throw new HttpsError('invalid-argument', 'sakeId が指定されていません。');
-  }
+    const { sakeId } = request.data || {};
+    if (!sakeId) {
+      throw new HttpsError('invalid-argument', 'sakeId が指定されていません。');
+    }
 
-  const specParam =
-    request.data?.spec === true ||
-    request.data?.spec === 'true' ||
-    (request as any).rawRequest?.query?.spec === 'true';
+    const specParam =
+      request.data?.spec === true ||
+      request.data?.spec === 'true' ||
+      (request as any).rawRequest?.query?.spec === 'true';
 
-  const docRef = db.collection('sakes').doc(sakeId);
-  const docSnap = await docRef.get();
-  if (!docSnap.exists) {
-    throw new HttpsError('not-found', '指定された日本酒が見つかりません。');
-  }
+    const docRef = db.collection('sakes').doc(sakeId);
+    const docSnap = await docRef.get();
+    if (!docSnap.exists) {
+      throw new HttpsError('not-found', '指定された日本酒が見つかりません。');
+    }
 
-  const success = await rebuildSakeEmbedding(docSnap, specParam);
-  if (!success) {
-    throw new HttpsError('internal', '日本酒の埋め込みの再生成に失敗しました。');
-  }
+    const success = await rebuildSakeEmbedding(docSnap, specParam);
+    if (!success) {
+      throw new HttpsError('internal', '日本酒の埋め込みの再生成に失敗しました。');
+    }
 
-  return { success: true, sakeId };
-});
+    return { success: true, sakeId };
+  },
+);
 
 export const rebuildSakeNetworkData = onCall(
   {
+    enforceAppCheck: true,
     secrets: [geminiApiKey],
     cors: true,
     timeoutSeconds: 180,
   },
   async (request: CallableRequest) => {
+    // SEC-03: 管理者権限チェック（未認証・非管理者は即時拒否）
+    const isAdmin = await checkIsAdmin(request.auth);
+    if (!isAdmin) {
+      throw new HttpsError('permission-denied', '管理者権限が必要です。');
+    }
+
     try {
       const BATCH_SIZE = 100;
       let lastDoc: DocumentSnapshot | null = null;
@@ -805,21 +837,29 @@ export const rebuildSakeNetworkData = onCall(
   },
 );
 
-export const getNetworkDataVector = onCall(async (request: CallableRequest) => {
-  const doc = await db.collection('sakeNetwork').doc('latest').get();
+export const getNetworkDataVector = onCall(
+  { enforceAppCheck: true },
+  async (request: CallableRequest) => {
+    // SEC-04: ログイン認証チェック
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', 'ネットワークデータの取得にはログインが必要です。');
+    }
 
-  if (!doc.exists) {
-    throw new HttpsError(
-      'not-found',
-      'ネットワークデータがまだ生成されていません。管理者に「クラスタ一括更新」を依頼してください。',
-    );
-  }
+    const doc = await db.collection('sakeNetwork').doc('latest').get();
 
-  const data = doc.data()!;
-  const response: NetworkResponse = {
-    nodes: data.nodes || [],
-    links: data.links || [],
-  };
+    if (!doc.exists) {
+      throw new HttpsError(
+        'not-found',
+        'ネットワークデータがまだ生成されていません。管理者に「クラスタ一括更新」を依頼してください。',
+      );
+    }
 
-  return response;
-});
+    const data = doc.data()!;
+    const response: NetworkResponse = {
+      nodes: data.nodes || [],
+      links: data.links || [],
+    };
+
+    return response;
+  },
+);

@@ -1,9 +1,20 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+
+    // 日本酒の味わいアート画像
+    match /sake_flavor_arts/{sake_image} {
+      // 誰でも閲覧可能
+      allow read: if true;
+      // ログイン済みユーザー、サイズ上限2MB、WebP形式のみ許可
+      allow write: if request.auth != null
+                   && request.resource.size <= 2 * 1024 * 1024
+                   && request.resource.contentType == 'image/webp';
+    }
+
+    // デフォルト全拒否
     match /{allPaths=**} {
-      // Firebase Authentication で認証されたユーザーのみに読み書きを許可する設定
-      allow read, write: if request.auth != null;
+      allow read, write: if false;
     }
   }
 }
