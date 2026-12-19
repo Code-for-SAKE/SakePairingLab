@@ -55,6 +55,26 @@ function getInitials(name: string): string {
   return chars.slice(0, 2).join('');
 }
 
+/** 外部入力由来の画像URLを安全なスキームのみに制限 */
+function sanitizeImageUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+
+  // 許可: https / blob / data:image/
+  if (trimmed.startsWith('blob:')) return trimmed;
+  if (trimmed.startsWith('data:image/')) return trimmed;
+
+  try {
+    const parsed = new URL(trimmed, window.location.origin);
+    if (parsed.protocol === 'https:') return parsed.toString();
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
 export const SakeFlavorImage: React.FC<SakeFlavorImageProps> = ({
   sakeId,
   sakeName,
@@ -63,7 +83,9 @@ export const SakeFlavorImage: React.FC<SakeFlavorImageProps> = ({
   embedding,
   editable = false,
 }) => {
-  const [displayImageUrl, setDisplayImageUrl] = useState<string | null>(imageUrl ?? null);
+  const [displayImageUrl, setDisplayImageUrl] = useState<string | null>(
+    sanitizeImageUrl(imageUrl),
+  );
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
