@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import { addDoc, collection, getDocs, query, serverTimestamp, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -7,7 +7,7 @@ import { useAuth } from '../contexts/AuthContext';
 
 export default function NewSake() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
 
   const [brewery, setBrewery] = useState('');
   const [brand, setBrand] = useState('');
@@ -137,6 +137,15 @@ export default function NewSake() {
         >
           {loading ? '登録中...' : '登録する'}
         </button>
+
+        {profile?.role === 'admin' && (
+          <Link
+            to="/sake/import"
+            className="block text-center text-sm text-indigo-600 hover:text-indigo-800"
+          >
+            CSVから一括登録する
+          </Link>
+        )}
       </form>
     </div>
   );

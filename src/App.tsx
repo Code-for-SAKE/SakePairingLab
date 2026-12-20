@@ -18,6 +18,7 @@ const MyPage = lazy(() => import('./pages/MyPage'));
 const SakeDetail = lazy(() => import('./pages/SakeDetail'));
 const NewReview = lazy(() => import('./pages/NewReview'));
 const NewSake = lazy(() => import('./pages/NewSake'));
+const ImportSake = lazy(() => import('./pages/ImportSake'));
 const NewQuest = lazy(() => import('./pages/NewQuest'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
 
@@ -134,6 +135,7 @@ export default function App() {
               <Route path="/mypage" element={<MyPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/sake/new" element={<NewSake />} />
+              <Route path="/sake/import" element={<ImportSake />} />
               <Route path="/sake/:id" element={<SakeDetail />} />
               <Route path="/sake/:id/review" element={<NewReview />} />
               <Route path="explore/sake" element={<ExploreSake />} />
